@@ -50,22 +50,80 @@ Page({
       statusBarH = win.statusBarHeight || 20;
     } catch (e) {}
     this.setData({ statusBarH });
+
+    // 打开右上角「···」菜单里的「转发」「分享到朋友圈」。
+    // 不调用 + 页面没写 onShareAppMessage 时，这两项会被微信置灰（当前页面不可转发/不可分享）。
+    if (wx.showShareMenu) {
+      wx.showShareMenu({
+        withShareTicket: true,
+        menus: ['shareAppMessage', 'shareTimeline'],
+      });
+    }
+  },
+
+  // 转发给好友 / 群：不指定 imageUrl，微信会用当前页面截图做封面
+  onShareAppMessage() {
+    const ready = this.data.viewState === 'ready' && this.data.fileName;
+    return {
+      title: ready
+        ? '我用 PDF存图助手 拆了「' + this.data.fileName + '」，选页就能存图'
+        : 'PDF存图助手 · 从微信里选 PDF，勾页一键存图、存 PDF',
+      path: '/pages/index/index',
+    };
+  },
+
+  // 分享到朋友圈（基础库 2.11.3+，用户点开进入单页模式）
+  onShareTimeline() {
+    return {
+      title: 'PDF存图助手 · 从微信里选 PDF，勾页一键存图、存 PDF',
+      query: '',
+    };
   },
 
   // 从微信聊天里选一个 PDF 文件
   chooseFile() {
+    if (!wx.chooseMessageFile) {
+      wx.showModal({ title: '微信版本过低', content: '当前微信不支持选择文件，请升级微信后再试', showCancel: false });
+      return;
+    }
+    // 不传 extension：部分机型/版本带该参数会直接 fail；改成选完自己校验后缀，兼容性更稳
     wx.chooseMessageFile({
       count: 1,
       type: 'file',
-      extension: ['pdf'],
       success: (res) => {
         const f = res.tempFiles && res.tempFiles[0];
         if (!f) return;
-        this.loadPdf(f.path, f.name, f.size);
+        if (f.name && !/\.pdf$/i.test(f.name)) {
+          wx.showModal({ title: '不是 PDF 文件', content: '请选择 .pdf 格式的文件', showCancel: false });
+          return;
+        }
+        const p = f.path || f.tempFilePath;   // 兼容不同基础库字段名
+        if (!p) {
+          wx.showModal({ title: '选择文件失败', content: '未取到文件路径，请重试', showCancel: false });
+          return;
+        }
+        this.loadPdf(p, f.name, f.size);
       },
       fail: (err) => {
-        if (err && err.errMsg && err.errMsg.indexOf('cancel') > -1) return;
+        const msg = (err && err.errMsg) || '';
+        if (msg.indexOf('cancel') > -1) {
+          // 用户没选就退出了（聊天里可能根本没有 PDF）：轻提示一下，
+          // 否则页面毫无反应，看起来像按钮点不动
+          wx.showToast({ title: '未选择文件', icon: 'none', duration: 1800 });
+          return;
+        }
+        // 隐私协议未声明：微信在弹窗前直接拒绝，需管理员去后台补
+        if (msg.indexOf('privacy') > -1 || msg.indexOf('scope') > -1) {
+          wx.showModal({
+            title: '缺少隐私声明',
+            content: '小程序未配置「用户隐私保护指引」中的「选择文件」。请管理员在微信公众平台 → 设置 → 服务内容声明 → 用户隐私保护指引，勾选「选中的文件」并提交审核。',
+            showCancel: false,
+          });
+          return;
+        }
+        // 其它失败：把真实原因显示出来，方便定位（不再只显示笼统文案）
         this.setData({ viewState: 'error', errMsg: '选择文件失败，请重试' });
+        wx.showModal({ title: '选择文件失败', content: msg || '未知错误，请重试', showCancel: false });
       },
     });
   },
