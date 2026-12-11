@@ -617,4 +617,9 @@ Page({
     this._hiRes = {};
     this._outPdf = null;
   },
+
+  // 首页第二张卡片：进入 A3试卷转A4 工具页
+  goA3Split() {
+    wx.navigateTo({ url: '/pages/a3split/a3split' });
+  },
 });

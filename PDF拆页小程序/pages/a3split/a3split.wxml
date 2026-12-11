@@ -1,0 +1,127 @@
+<view class="page">
+
+  <!-- 自定义导航栏：左上角返回箭头 + 标题 -->
+  <view class="nav-bar" style="padding-top: {{statusBarH}}px; height: {{statusBarH + navBarH}}px;">
+    <view class="nav-left">
+      <view class="nav-back" bindtap="goBack" hover-class="nav-back-hover">‹</view>
+    </view>
+    <view class="nav-title">A3试卷转A4</view>
+    <view class="nav-right"></view>
+  </view>
+
+  <view class="empty" wx:if="{{viewState === 'empty'}}">
+    <image class="empty-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+    <view class="empty-title">从微信里选 A3 卷子的 PDF 或图片</view>
+    <view class="empty-desc">先把卷子发到任意微信聊天（可以发给自己）</view>
+    <view class="empty-desc desc-line2">再回来点下面的按钮</view>
+    <button class="btn primary" bindtap="chooseFile">选择 PDF 文件</button>
+    <button class="btn ghost" bindtap="chooseImages">选择卷子图片（可多选）</button>
+  </view>
+
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <view class="spinner"></view>
+    <view class="state-text">{{loadingText}}</view>
+  </view>
+
+  <view class="state-box" wx:if="{{viewState === 'error'}}">
+    <view class="state-icon">!</view>
+    <view class="state-text">{{errMsg}}</view>
+    <button class="btn primary" bindtap="reset">重新选择</button>
+  </view>
+
+  <view class="main" wx:if="{{viewState === 'ready'}}">
+
+    <!-- 文件卡片：点它直接用微信原生打开全文（秒开、全页、可放大、免费） -->
+    <view class="file-card" bindtap="openFullPdf" hover-class="file-card-hover">
+      <view class="file-info">
+        <view class="file-name">{{fileName}}</view>
+        <view class="file-meta">{{fileMeta}}</view>
+      </view>
+      <text class="file-arrow">›</text>
+    </view>
+
+    <!-- 上传识别中 -->
+    <view class="prep-box" wx:if="{{prepStage === 'uploading'}}">
+      <view class="spinner"></view>
+      <view class="prep-text">{{uploadPct < 100 ? '上传中 ' + uploadPct + '%' : '识别 A3 页中…'}}</view>
+    </view>
+
+    <!-- 识别失败 -->
+    <view class="prep-box" wx:if="{{prepStage === 'failed'}}">
+      <view class="prep-text prep-error">{{prepError}}</view>
+      <button class="btn primary retry-btn" bindtap="retryPrepare">重试</button>
+    </view>
+
+    <block wx:if="{{prepStage === 'done' && a3Count > 0}}">
+
+      <view class="a3-note">{{a3Note}}</view>
+
+      <!-- 对比度：放在预览图正上方，一进页面就能看到、能调 -->
+      <view class="ctrl-row">
+        <text class="ctrl-name">对比度</text>
+        <slider class="ctrl-slider" min="0" max="100" value="{{enhance}}" disabled="{{exporting}}" activeColor="#306BFE" backgroundColor="#dbe0e8" block-size="20" bindchange="onEnhanceChange" />
+        <text class="ctrl-val">{{enhance === 0 ? '原图' : enhance}}</text>
+      </view>
+
+      <view class="mode-row">
+        <view class="mode-btn {{previewMode === 'whole' ? 'is-active' : ''}}" bindtap="setWholeMode">整张试卷 · 调分割线</view>
+        <view class="mode-btn {{previewMode === 'half' ? 'is-active' : ''}}" bindtap="setHalfMode">左右页 · 看细节</view>
+      </view>
+
+      <view class="nav-row">
+        <view class="nav-btn {{outIdx === 0 ? 'is-disabled' : ''}}" bindtap="prevPage">‹ 上一页</view>
+        <view class="nav-count" wx:if="{{previewMode === 'whole'}}">第 {{outIdx / 2 + 1}}/{{a3Count}} 张 A3</view>
+        <view class="nav-count" wx:else>第 {{outIdx + 1}}/{{outTotal}} 页（{{outFrom}}）</view>
+        <view class="nav-btn {{outIdx >= outTotal - (previewMode === 'whole' ? 2 : 1) ? 'is-disabled' : ''}}" bindtap="nextPage">下一页 ›</view>
+      </view>
+
+      <!-- 虚线与整卷图片共用无内边距容器，百分比对应真实裁切位置 -->
+      <view class="preview-box">
+        <image class="preview-img" wx:if="{{previewPath}}" src="{{previewPath}}" mode="widthFix" bindtap="zoomPreview"></image>
+        <view class="preview-placeholder" wx:else></view>
+        <view class="split-line" wx:if="{{previewMode === 'whole' && previewPath && !previewLoading}}" style="left: {{splitPct}}%;">
+          <text class="split-label">{{splitPct}}%</text>
+        </view>
+        <view class="preview-loading" wx:if="{{previewLoading}}">
+          <view class="spinner"></view>
+        </view>
+      </view>
+      <view class="preview-tip">{{previewMode === 'whole' ? '蓝色虚线是裁切位置 · 点图片可放大查看整卷' : '点图片可双指放大文字 · 切回整卷可查看分割线'}}</view>
+      <view class="preview-error {{previewCanRetry ? '' : 'preview-error-long'}}" wx:if="{{previewError}}" bindtap="loadPreview">{{previewError}}{{previewCanRetry ? '（点击重试）' : ''}}</view>
+
+      <!-- 分割线：松手后按新位置重新裁切 -->
+      <view class="ctrl-row">
+        <text class="ctrl-name">分割线</text>
+        <slider class="ctrl-slider" min="30" max="70" value="{{splitPct}}" disabled="{{exporting}}" activeColor="#306BFE" backgroundColor="#dbe0e8" block-size="20" bindchanging="onSplitChanging" bindchange="onSplitChange" />
+        <text class="ctrl-val">{{splitPct}}%</text>
+      </view>
+      <view class="ctrl-hint">虚线左边归左页，右边归右页；整卷中拖动滑杆可实时查看位置，所有试卷共用此位置</view>
+      <view class="export-error" wx:if="{{exportError}}">{{exportError}}</view>
+      <view class="result-card" wx:if="{{pdfReady}}">
+        <view class="result-title">已生成 {{pdfCount}} 页 PDF</view>
+        <view class="result-actions">
+          <view bindtap="openResultPdf">打开预览</view>
+          <view bindtap="shareResultPdf">转发保存</view>
+        </view>
+      </view>
+
+    </block>
+
+    <!-- 一张 A3 都没有 -->
+    <view class="state-box noa3-box" wx:if="{{prepStage === 'done' && a3Count === 0}}">
+      <view class="state-text">没找到 A3 页面（横向、左右两版的卷子）</view>
+      <button class="btn primary retry-btn" bindtap="reset">重新选择</button>
+    </view>
+
+  </view>
+
+  <!-- 一次只生成一种结果，避免重复点击 -->
+  <view class="bottom" wx:if="{{viewState === 'ready' && prepStage === 'done' && a3Count > 0}}">
+    <view class="export-progress" wx:if="{{exporting}}">{{exportProgress}}</view>
+    <view class="btn-row">
+      <view class="btn mini primary {{exporting ? 'is-disabled' : ''}}" bindtap="saveImages">存图片</view>
+      <view class="btn mini pdfbtn {{exporting ? 'is-disabled' : ''}}" bindtap="savePdf">存 PDF</view>
+    </view>
+  </view>
+
+</view>

@@ -136,6 +136,46 @@
   line-height: 2;
 }
 
+/* 工具入口卡片：A3试卷转A4（与 .empty 同款圆角阴影，整卡可点） */
+.tool-card {
+  display: flex;
+  align-items: center;
+  margin-top: 20rpx;
+  padding: 28rpx;
+  border-radius: 28rpx;
+  background: #fff;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, .04);
+}
+.tool-card-hover {
+  background: #f0f4ff;
+}
+.tool-icon {
+  width: 64rpx;
+  height: 84rpx;
+  margin-right: 24rpx;
+  flex-shrink: 0;
+}
+.tool-info {
+  flex: 1;
+  min-width: 0;
+}
+.tool-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1f2329;
+}
+.tool-desc {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #8a9099;
+}
+.tool-arrow {
+  margin-left: 20rpx;
+  color: #1f2329;
+  font-size: 48rpx;
+  line-height: 1;
+}
+
 /* 加载/错误态 */
 .state-box {
   display: flex;

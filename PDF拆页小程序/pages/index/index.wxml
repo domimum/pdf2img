@@ -21,6 +21,16 @@
     <button class="btn primary" bindtap="chooseFile">选择 PDF 文件</button>
   </view>
 
+  <!-- 工具入口卡片：A3试卷转A4（仅首页空状态显示，整卡可点） -->
+  <view class="tool-card" wx:if="{{viewState === 'empty'}}" bindtap="goA3Split" hover-class="tool-card-hover">
+    <image class="tool-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+    <view class="tool-info">
+      <view class="tool-title">A3试卷转A4</view>
+      <view class="tool-desc">A3 试卷左右裁成 A4，可调对比度</view>
+    </view>
+    <text class="tool-arrow">›</text>
+  </view>
+
   <!-- 意见反馈：仅首页，固定在屏幕底部横条上方 -->
   <view class="feedback-row" wx:if="{{viewState === 'empty'}}">
     <button class="feedback-btn" open-type="contact">意见反馈</button>
