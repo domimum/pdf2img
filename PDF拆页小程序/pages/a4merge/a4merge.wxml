@@ -1,0 +1,52 @@
+<view class="page">
+  <view class="nav-bar" style="padding-top: {{statusBarH}}px; height: {{statusBarH + navBarH}}px;">
+    <view class="nav-left"><view class="nav-back" bindtap="goBack">‹</view></view>
+    <view class="nav-title">A4试卷转A3</view><view class="nav-right"></view>
+  </view>
+  <view class="empty" wx:if="{{viewState === 'empty'}}">
+    <image class="empty-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+    <view class="empty-title">两页 A4 拼成一张 A3</view>
+    <view class="empty-desc">整份按顺序拼，或自己指定左右两页</view>
+    <view class="empty-desc">先把 PDF 发到微信聊天，再选择文件</view>
+    <button class="btn primary" bindtap="chooseFile">选择 A4 试卷 PDF</button>
+  </view>
+  <view class="state-box" wx:if="{{viewState === 'loading'}}"><view class="spinner"></view><view class="state-text">正在读取 PDF…</view></view>
+  <view class="state-box" wx:if="{{viewState === 'error'}}"><view class="state-text">{{error}}</view><button class="btn primary" bindtap="chooseFile">重新选择</button></view>
+  <view class="main" wx:if="{{viewState === 'ready'}}">
+    <view class="file-card" bindtap="openOriginal"><view class="file-info"><view class="file-name">{{fileName}}</view><view class="file-meta">共 {{pageCount}} 页 · 点此查看原文件</view></view><text class="file-arrow">›</text></view>
+    <view class="mode-row">
+      <view class="mode-btn {{mode === 'all' ? 'is-active' : ''}}" data-mode="all" bindtap="setMode">整份顺序拼接</view>
+      <view class="mode-btn {{mode === 'pair' ? 'is-active' : ''}}" data-mode="pair" bindtap="setMode">任意两页拼接</view>
+    </view>
+    <view class="merge-card" wx:if="{{mode === 'all'}}">
+      <view class="merge-title">将生成 {{pairs.length}} 张横版 A3</view>
+      <view class="pair-row" wx:for="{{pairs}}" wx:key="left">
+        <text>第 {{index + 1}} 张</text><text>左：第 {{item.left}} 页</text><text>{{item.right ? '右：第 ' + item.right + ' 页' : '右：留白'}}</text>
+      </view>
+      <view class="ctrl-hint">每张先左后右，奇数页的最后一张右侧留白。</view>
+    </view>
+    <view class="merge-card" wx:else>
+      <view class="merge-title">指定一张 A3 的左右页</view>
+      <view class="slots">
+        <view class="slot {{activeSide === 'left' ? 'active' : ''}}" data-side="left" bindtap="selectSide"><text>左半张</text><view>第 {{leftPage}} 页</view></view>
+        <view class="swap" bindtap="swapPages">交换</view>
+        <view class="slot {{activeSide === 'right' ? 'active' : ''}}" data-side="right" bindtap="selectSide"><text>右半张</text><view>第 {{rightPage}} 页</view></view>
+      </view>
+      <view class="pick-hint">正在选择{{activeSide === 'left' ? '左' : '右'}}页：点下面的页码，选好后自动切换另一侧</view>
+      <view class="page-grid">
+        <view class="page-chip {{item === leftPage || item === rightPage ? 'picked' : ''}}" wx:for="{{pages}}" wx:key="*this" data-page="{{item}}" bindtap="selectPage">
+          <view class="page-number">{{item}}</view>
+          <view class="page-role">{{item === leftPage && item === rightPage ? '左 / 右' : item === leftPage ? '左页' : item === rightPage ? '右页' : ''}}</view>
+          <view class="page-preview" data-page="{{item}}" catchtap="previewPage">查看</view>
+        </view>
+      </view>
+    </view>
+    <view class="ctrl-hint">原页等比放入左右两侧，保留 PDF 内容；横页或其他尺寸会缩放居中。</view>
+    <view class="export-error" wx:if="{{error}}">{{error}}</view>
+    <view class="result-card" wx:if="{{resultReady}}"><view class="result-title">已生成 {{resultCount}} 张 A3</view><view class="result-actions"><view bindtap="openResult">打开预览</view><view bindtap="shareResult">转发保存</view></view><view class="ctrl-hint">打印设置：A3、横向、每张纸 1 页。需要双面时在打印机中开启。</view></view>
+  </view>
+  <view class="bottom" wx:if="{{viewState === 'ready'}}">
+    <view class="export-progress" wx:if="{{exporting}}">{{progress}}</view>
+    <view class="btn primary generate-btn {{exporting ? 'is-disabled' : ''}}" bindtap="generate">{{exporting ? '正在拼接…' : mode === 'all' ? '整份拼接为 A3 PDF' : '这两页拼成一张 A3 PDF'}}</view>
+  </view>
+</view>

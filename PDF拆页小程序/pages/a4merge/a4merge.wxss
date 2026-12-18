@@ -1,0 +1,17 @@
+@import "../a3split/a3split.wxss";
+.merge-card { margin-top: 24rpx; padding: 28rpx; background: #fff; border-radius: 20rpx; }
+.merge-title { font-size: 30rpx; font-weight: 600; color: #1f2329; margin-bottom: 24rpx; }
+.pair-row { display: flex; justify-content: space-between; padding: 20rpx 0; border-bottom: 1rpx solid #edf0f5; color: #535d6c; font-size: 25rpx; }
+.slots { display: flex; align-items: center; }
+.slot { flex: 1; padding: 24rpx 8rpx; border: 2rpx solid #dbe0e8; border-radius: 16rpx; text-align: center; color: #646a73; font-size: 24rpx; }
+.slot view { margin-top: 12rpx; font-size: 34rpx; font-weight: 600; color: #1f2329; }
+.slot.active { border-color: #306bfe; background: #eef3ff; }
+.swap { padding: 20rpx 16rpx; color: #306bfe; font-size: 24rpx; }
+.pick-hint { margin: 24rpx 0; color: #306bfe; font-size: 24rpx; line-height: 1.6; }
+.page-grid { display: flex; flex-wrap: wrap; gap: 16rpx; }
+.page-chip { box-sizing: border-box; width: calc((100% - 48rpx) / 4); border: 2rpx solid #e3e8f0; border-radius: 12rpx; text-align: center; padding-top: 14rpx; }
+.page-chip.picked { border-color: #306bfe; background: #eef3ff; }
+.page-number { font-size: 36rpx; font-weight: 600; color: #1f2329; }
+.page-role { height: 32rpx; color: #306bfe; font-size: 20rpx; }
+.page-preview { padding: 12rpx 0; color: #646a73; font-size: 22rpx; border-top: 1rpx solid #e3e8f0; }
+.generate-btn { margin-top: 0; }

@@ -622,4 +622,7 @@ Page({
   goA3Split() {
     wx.navigateTo({ url: '/pages/a3split/a3split' });
   },
+  goA4Merge() {
+    wx.navigateTo({ url: '/pages/a4merge/a4merge' });
+  },
 });

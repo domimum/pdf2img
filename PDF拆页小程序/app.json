@@ -1,7 +1,8 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/a3split/a3split"
+    "pages/a3split/a3split",
+    "pages/a4merge/a4merge"
   ],
   "window": {
     "navigationBarTitleText": "PDF存图助手",
