@@ -1,4 +1,5 @@
 {
   "navigationStyle": "custom",
-  "usingComponents": {}
+  "usingComponents": {},
+  "navigationBarTitleText": "A4试卷转A3 - 整份拼接或任选两页拼一张"
 }

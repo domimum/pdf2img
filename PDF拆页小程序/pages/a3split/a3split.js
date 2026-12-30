@@ -1,5 +1,6 @@
 const pdfLib = require('../../utils/pdf-lib.js');
 const { appendJpegPage } = require('../../utils/a3-export.js');
+const addHint = require('../../utils/add-hint.js');
 
 // 与首页同款的自有服务器配置（真实值在不入库的 config.js）
 let serverConfig = { SERVER_URL: '', RENDER_TOKEN: '' };
@@ -69,6 +70,30 @@ Page({
     this._previewSeq = 0;   // 预览请求序号：旧请求的结果直接丢弃，防连拖串图
     this._exportSeq = 0;
     this._sessionSeq = 0;
+    // 打开右上角「···」里的「转发」「分享到朋友圈」，否则这两项是灰的
+    if (wx.showShareMenu) {
+      wx.showShareMenu({ withShareTicket: true, menus: ['shareAppMessage', 'shareTimeline'] });
+    }
+  },
+
+  // 从预览/相册等原生界面回到本页时，补上「添加到我的小程序」的一次性轻提示
+  onShow() {
+    addHint.flush(400);
+  },
+
+  // 转发给好友 / 群：点开直接进本工具页
+  onShareAppMessage() {
+    const ready = this.data.viewState === 'ready' && this.data.fileName;
+    return {
+      title: ready
+        ? '把「' + this.data.fileName + '」切成 A4 了，打印直接用'
+        : 'A3 试卷转 A4：自动切两半，还能调对比度，打印直接用',
+      path: '/pages/a3split/a3split',
+    };
+  },
+
+  onShareTimeline() {
+    return { title: 'A3 试卷转 A4：自动切两半，还能调对比度，打印直接用', query: '' };
   },
 
   // 左上角 ‹：有文件时回空状态，空状态时返回首页
@@ -623,6 +648,7 @@ Page({
         temporary.delete(outPath);
         this.setData({ pdfReady: true, pdfCount: doc.getPageCount() });
         wx.hideLoading();
+        addHint.mark();
         wx.showModal({
           title: '已生成 ' + doc.getPageCount() + ' 页 PDF', content: '可打开检查，或转发给微信好友保存',
           cancelText: '打开预览', confirmText: '转发保存',
@@ -630,7 +656,11 @@ Page({
         });
       } else {
         wx.hideLoading();
-        wx.showModal({ title: '已保存 ' + saved + ' 张图片', content: '已按原文件顺序保存到手机相册', showCancel: false });
+        if (saved) addHint.mark();
+        wx.showModal({
+          title: '已保存 ' + saved + ' 张图片', content: '已按原文件顺序保存到手机相册', showCancel: false,
+          success: () => { if (saved) addHint.flush(350); },
+        });
       }
     } catch (e) {
       if (!this._disposed && job.seq === this._exportSeq) {
@@ -663,7 +693,11 @@ Page({
       return;
     }
     wx.shareFileMessage({ filePath: this._outPdf.path, fileName: this._outPdf.name,
-      fail: e => { if (!/cancel/.test(e.errMsg || '')) wx.showModal({ title: '转发失败', content: e.errMsg || '请重试', showCancel: false }); } });
+      success: () => addHint.flush(400),
+      fail: e => {
+        if (!/cancel/.test(e.errMsg || '')) wx.showModal({ title: '转发失败', content: e.errMsg || '请重试', showCancel: false });
+        else addHint.flush(500);
+      } });
   },
   clearPdfResult() {
     if (this._outPdf) {

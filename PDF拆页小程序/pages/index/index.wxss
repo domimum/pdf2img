@@ -78,22 +78,33 @@
   bottom: calc(8rpx + env(safe-area-inset-bottom));
   z-index: 25;
   display: flex;
+  align-items: center;
   justify-content: center;
 }
-.feedback-btn {
-  margin: 0;
-  padding: 8rpx 16rpx;
-  width: auto;
+.feedback-row .feedback-btn {
+  flex: 0 0 auto;            /* 不让 button 默认宽度把两个按钮撑成各占一半 */
+  width: auto !important;    /* 覆盖微信 button 默认宽度 */
+  margin: 0 !important;
+  padding: 8rpx 11rpx;       /* 文字到中间竖线 5.5px = 11rpx */
   min-height: 0;
-  line-height: 1.5;
-  font-size: 22rpx;
-  font-weight: normal;
-  color: #a0a6ae;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.4;
+  font-size: 24rpx;          /* 12px */
+  font-weight: 400;
+  color: #A7A7A7;
   background: transparent;
   border: none;
 }
 .feedback-btn::after {
   border: none;
+}
+.feedback-sep {
+  flex: 0 0 auto;
+  width: 2rpx;               /* 1px */
+  height: 20rpx;             /* 10px */
+  background: #A7A7A7;
 }
 
 /* 空状态 */
@@ -134,6 +145,37 @@
   font-size: 24rpx;
   color: #a0a6ae;
   line-height: 2;
+}
+
+/* 首页两个主入口卡片：白底圆角、两列并排（与 .tool-card 同款圆角阴影） */
+.entry-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20rpx;
+  margin-top: 20rpx;
+}
+.entry-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36rpx 0 30rpx;
+  border-radius: 28rpx;
+  background: #fff;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, .04);
+}
+.entry-card-hover {
+  background: #f0f4ff;
+}
+.entry-icon {
+  width: 100rpx;
+  height: 120rpx;
+}
+.entry-title {
+  margin-top: 16rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1f2329;
 }
 
 /* 工具入口卡片：A3试卷转A4（与 .empty 同款圆角阴影，整卡可点） */

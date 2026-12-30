@@ -1,4 +1,5 @@
 {
   "navigationStyle": "custom",
-  "usingComponents": {}
+  "usingComponents": {},
+  "navigationBarTitleText": "A3试卷转A4 - 自动切两页，可调对比度"
 }

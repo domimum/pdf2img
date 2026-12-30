@@ -1,0 +1,57 @@
+<view class="page">
+  <view class="nav-bar" style="padding-top: {{statusBarH}}px; height: {{statusBarH + navBarH}}px;">
+    <view class="nav-left"><view class="nav-back" bindtap="goBack">‹</view></view>
+    <view class="nav-title">PDF 重命名</view>
+    <view class="nav-right"></view>
+  </view>
+
+  <view class="empty" wx:if="{{viewState === 'empty'}}">
+    <image class="empty-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+    <view class="empty-title">给 PDF 改个名字</view>
+    <view class="empty-desc">选一份 PDF，输入新名字，导出改名后的副本</view>
+    <view class="empty-desc">只改文件名，PDF 内容不变</view>
+    <button class="btn primary" bindtap="chooseFile">选择 PDF 文件</button>
+  </view>
+
+  <view class="state-box" wx:if="{{viewState === 'error'}}">
+    <view class="state-icon">!</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn primary" bindtap="chooseFile">重新选择</button>
+  </view>
+
+  <view class="main" wx:if="{{viewState === 'ready'}}">
+    <view class="file-card" bindtap="openOriginal" hover-class="file-card-hover">
+      <view class="file-info">
+        <view class="file-name">{{srcName}}</view>
+        <view class="file-meta">{{srcSizeText}} · 点此查看原文件</view>
+      </view>
+      <text class="file-arrow">›</text>
+    </view>
+
+    <view class="rename-card">
+      <view class="card-label">新文件名</view>
+      <view class="name-row">
+        <input class="name-input" value="{{newName}}" bindinput="onNameInput" bindblur="onNameBlur" maxlength="60" placeholder="输入新文件名" placeholder-class="name-ph" confirm-type="done" />
+        <text class="name-ext">.pdf</text>
+      </view>
+      <view class="ctrl-hint">只改文件名，PDF 内容不变；之后预览、转发都用这个新名字。</view>
+      <view class="ctrl-hint">文件名里不能有 \ / : * ? " &lt; &gt; | 这些符号。</view>
+    </view>
+
+    <view class="result-card" wx:if="{{resultReady}}">
+      <view class="result-title">已生成：{{resultName}}</view>
+      <view class="result-actions">
+        <view bindtap="openResult">打开预览</view>
+        <view bindtap="shareResult">转发保存</view>
+      </view>
+    </view>
+
+    <view class="export-error" wx:if="{{error}}">{{error}}</view>
+
+    <button class="btn ghost" bindtap="chooseFile">重新选择 PDF</button>
+  </view>
+
+  <view class="bottom" wx:if="{{viewState === 'ready'}}">
+    <view class="btn primary generate-btn {{exporting || !newName ? 'is-disabled' : ''}}" bindtap="generate">{{exporting ? '正在生成…' : '生成改名副本'}}</view>
+  </view>
+</view>

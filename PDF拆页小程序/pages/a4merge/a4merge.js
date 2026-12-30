@@ -1,5 +1,6 @@
 const pdfLib = require('../../utils/pdf-lib');
 const { sequentialPairs, buildA3 } = require('../../utils/a4-merge');
+const addHint = require('../../utils/add-hint.js');
 const MAX_FILE_SIZE = 40 * 1024 * 1024;
 const io = (fs, method, options) => new Promise((resolve, reject) => fs[method](Object.assign({}, options, { success: resolve, fail: reject })));
 Page({
@@ -11,6 +12,24 @@ Page({
   onLoad() {
     this._seq = 0;
     try { this.setData({ statusBarH: (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).statusBarHeight || 20 }); } catch (e) {}
+    // 打开右上角「···」里的「转发」「分享到朋友圈」，否则这两项是灰的
+    if (wx.showShareMenu) {
+      wx.showShareMenu({ withShareTicket: true, menus: ['shareAppMessage', 'shareTimeline'] });
+    }
+  },
+  onShow() { addHint.flush(400); },
+  // 转发给好友 / 群：点开直接进本工具页
+  onShareAppMessage() {
+    const ready = this.data.viewState === 'ready' && this.data.fileName;
+    return {
+      title: ready
+        ? '把「' + this.data.fileName + '」拼成 A3 了，打印直接用'
+        : 'A4 试卷拼 A3 打印：整份顺序拼，或任选两页拼一张',
+      path: '/pages/a4merge/a4merge',
+    };
+  },
+  onShareTimeline() {
+    return { title: 'A4 试卷拼 A3 打印：整份顺序拼，或任选两页拼一张', query: '' };
   },
   chooseFile() {
     if (this.data.exporting) return;
@@ -114,6 +133,7 @@ Page({
       this.clearResult();
       this._result = { path, name, dir };
       this.setData({ resultReady: true, resultCount: pairs.length });
+      addHint.mark();
       wx.showModal({ title: '已生成 ' + pairs.length + ' 张 A3', content: '打印请选择 A3 横向、每张纸 1 页；双面打印可在打印机中设置。',
         cancelText: '打开预览', confirmText: '转发保存', success: r => {
           if (seq !== this._seq) return;
@@ -131,7 +151,11 @@ Page({
     if (!this._result) return;
     if (!wx.shareFileMessage) { this.showError('请升级微信后转发，或先打开预览'); return; }
     wx.shareFileMessage({ filePath: this._result.path, fileName: this._result.name,
-      fail: e => { if (!/cancel/.test(e.errMsg || '')) this.showError(e.errMsg || '转发失败'); } });
+      success: () => addHint.flush(400),
+      fail: e => {
+        if (!/cancel/.test(e.errMsg || '')) this.showError(e.errMsg || '转发失败');
+        else addHint.flush(500);
+      } });
   },
   showError(message) { this.setData({ error: message }); wx.showModal({ title: '提示', content: message, showCancel: false }); },
   clearResult() {

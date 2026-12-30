@@ -1,4 +1,5 @@
 const pdfLib = require('../../utils/pdf-lib.js');
+const addHint = require('../../utils/add-hint.js');
 
 // ===== 自有服务器渲染配置 =====
 // 真实值在不入库的 config.js（同目录参考 config.example.js 复制一份填好即可）
@@ -61,6 +62,11 @@ Page({
     }
   },
 
+  // 从预览/转发等原生界面回到本页时，补上「添加到我的小程序」的一次性轻提示
+  onShow() {
+    addHint.flush(400);
+  },
+
   // 转发给好友 / 群：不指定 imageUrl，微信会用当前页面截图做封面
   onShareAppMessage() {
     const ready = this.data.viewState === 'ready' && this.data.fileName;
@@ -80,8 +86,20 @@ Page({
     };
   },
 
+  // 首页两个入口：PDF 转图片（整份，默认全选）/ PDF选页 存图（默认不选）
+  chooseWhole() {
+    this._preselectAll = true;
+    this.chooseFile();
+  },
+  chooseSelect() {
+    this._preselectAll = false;
+    this.chooseFile();
+  },
+
   // 从微信聊天里选一个 PDF 文件
   chooseFile() {
+    const preselectAll = !!this._preselectAll;
+    this._preselectAll = false;
     if (!wx.chooseMessageFile) {
       wx.showModal({ title: '微信版本过低', content: '当前微信不支持选择文件，请升级微信后再试', showCancel: false });
       return;
@@ -102,7 +120,7 @@ Page({
           wx.showModal({ title: '选择文件失败', content: '未取到文件路径，请重试', showCancel: false });
           return;
         }
-        this.loadPdf(p, f.name, f.size);
+        this.loadPdf(p, f.name, f.size, preselectAll);
       },
       fail: (err) => {
         const msg = (err && err.errMsg) || '';
@@ -143,7 +161,7 @@ Page({
     });
   },
 
-  async loadPdf(path, name, size) {
+  async loadPdf(path, name, size, preselectAll) {
     this.setData({
       viewState: 'loading', errMsg: '', outImages: [], rangeText: '',
     });
@@ -173,14 +191,14 @@ Page({
       this._doc = doc;
       const n = doc.getPageCount();
       const pages = [];
-      for (let i = 0; i < n; i++) pages.push({ n: i + 1, selected: false });
+      for (let i = 0; i < n; i++) pages.push({ n: i + 1, selected: !!preselectAll });
       // 解析完立即显示页码网格——零云端渲染、零等待、零费用
       this.setData({
         viewState: 'ready',
         fileName: name || '未命名.pdf',
         pageCount: n,
         pages,
-        selectedCount: 0,
+        selectedCount: preselectAll ? n : 0,
         fileSizeText: size ? (size / 1024 / 1024).toFixed(1) + ' MB' : '',
       });
     } catch (e) {
@@ -441,12 +459,14 @@ Page({
       wx.hideLoading();
       this.setData({ exporting: false, outImages: out });
       const failed = picked.length - saved;
+      if (saved) addHint.mark();
       wx.showModal({
         title: saved ? '已保存 ' + saved + ' 张' + (format === 'png' ? 'PNG' : 'JPG') : '保存失败',
         content: saved
           ? (failed ? ('已存 ' + saved + ' 张，' + failed + ' 张失败，可重试') : '图片已存入手机相册')
           : '请检查是否允许保存到相册，然后重试',
         showCancel: false,
+        success: () => { if (saved) addHint.flush(350); },
       });
     } catch (e) {
       wx.hideLoading();
@@ -567,6 +587,7 @@ Page({
       wx.hideLoading();
       this.setData({ exporting: false });
       this._outPdf = outPath;
+      addHint.mark();
       wx.showModal({
         title: '已生成 ' + count + ' 页',
         cancelText: '打开预览',
@@ -583,7 +604,11 @@ Page({
             wx.shareFileMessage({
               filePath: outPath,
               fileName: outName,   // 强制指定转发文件名，避免微信复用旧缓存名
-              fail: () => wx.showToast({ title: '转发取消', icon: 'none' }),
+              success: () => addHint.flush(400),
+              fail: () => {
+                wx.showToast({ title: '转发取消', icon: 'none' });
+                addHint.flush(500);
+              },
             });
           }
         },
@@ -624,5 +649,8 @@ Page({
   },
   goA4Merge() {
     wx.navigateTo({ url: '/pages/a4merge/a4merge' });
+  },
+  goRename() {
+    wx.navigateTo({ url: '/pages/rename/rename' });
   },
 });
