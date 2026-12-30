@@ -13,21 +13,15 @@
     <view class="subtitle">从PDF中选择自己想存的页码，一键存图、存PDF</view>
   </view>
 
-  <view class="empty" wx:if="{{viewState === 'empty'}}">
-    <image class="empty-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
-    <view class="empty-title">从微信里勾选对话下的 PDF</view>
-    <view class="empty-desc">请先确认 PDF 已在微信聊天中</view>
-  </view>
-
-  <!-- 两个主入口：PDF 转图片（整份默认全选）/ PDF选页 存图（默认不选） -->
+  <!-- 两个主入口：左「选页存图」（默认不选）/ 右「全部存图」（整份默认全选） -->
   <view class="entry-grid" wx:if="{{viewState === 'empty'}}">
-    <view class="entry-card" bindtap="chooseWhole" hover-class="entry-card-hover">
-      <image class="entry-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
-      <view class="entry-title">PDF 转图片</view>
-    </view>
     <view class="entry-card" bindtap="chooseSelect" hover-class="entry-card-hover">
       <image class="entry-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
-      <view class="entry-title">PDF选页 存图</view>
+      <view class="entry-title">选页存图</view>
+    </view>
+    <view class="entry-card" bindtap="chooseWhole" hover-class="entry-card-hover">
+      <image class="entry-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+      <view class="entry-title">全部存图</view>
     </view>
   </view>
 

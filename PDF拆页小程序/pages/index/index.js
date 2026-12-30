@@ -86,7 +86,7 @@ Page({
     };
   },
 
-  // 首页两个入口：PDF 转图片（整份，默认全选）/ PDF选页 存图（默认不选）
+  // 首页两个入口：选页存图（默认不选）/ 全部存图（整份，默认全选）
   chooseWhole() {
     this._preselectAll = true;
     this.chooseFile();
