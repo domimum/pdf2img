@@ -366,72 +366,87 @@
   font-size: 26rpx;
 }
 
-/* 页码网格：5 列，秒出，点选 */
+/* 缩略图网格：4 列，卡片上方预览、下方圆圈页码 + 查看 */
 .grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   grid-auto-rows: min-content;
   gap: 14rpx;
 }
-.num-card {
-  position: relative;
-  width: 100%;
-  height: 112rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12rpx;
+.thumb-card {
+  box-sizing: border-box;
+  padding: 12rpx 10rpx 14rpx;
+  border-radius: 16rpx;
   background: #fff;
-  border: 1px solid transparent;
+  border: 2rpx solid transparent;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, .03);
   overflow: hidden;
 }
-.num-card.selected {
+.thumb-card.selected {
   border-color: #306BFE;
-  background: #fff;
 }
-.num-big {
-  font-size: 38rpx;
-  font-weight: 700;
-  color: #1f2329;
-  line-height: 1;
-}
-.num-card.selected .num-big {
-  color: #1f2329;
-}
-.num-zoom {
-  position: absolute;
-  bottom: 6rpx;
-  right: 6rpx;
+.thumb-box {
+  width: 100%;
+  height: 220rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4rpx;
-  border-radius: 8rpx;
-  background: #ffffff;
+  overflow: hidden;
 }
-.num-zoom-img {
-  width: 26rpx;
-  height: 26rpx;
+.thumb-img {
+  width: 100%;
+  height: 100%;
 }
-/* 选中角标：左上角浅灰圆角块 + 白色对勾 */
-.num-check {
-  position: absolute;
-  top: 4rpx;
-  left: 4rpx;
-  width: 34rpx;
-  height: 34rpx;
+.thumb-loading {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.thumb-spinner {
+  width: 36rpx;
+  height: 36rpx;
+  border: 4rpx solid #dbe8fb;
+  border-top-color: #306BFE;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+.thumb-foot {
+  display: flex;
+  align-items: center;
+  margin-top: 12rpx;
+}
+.thumb-check {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #f3f3f3;
+  border: 2rpx solid #c9cdd4;
 }
-.num-card.selected .num-check {
+.thumb-card.selected .thumb-check {
   background: #306BFE;
+  border-color: #306BFE;
 }
-.num-check-img {
-  width: 22rpx;
-  height: 22rpx;
+.thumb-check-img {
+  width: 18rpx;
+  height: 18rpx;
+}
+.thumb-num {
+  margin-left: 6rpx;
+  font-size: 24rpx;
+  color: #1f2329;
+  line-height: 1;
+}
+.thumb-view {
+  margin-left: auto;
+  font-size: 24rpx;
+  color: #646a73;
+  line-height: 1;
 }
 
 /* 三按钮横排 */

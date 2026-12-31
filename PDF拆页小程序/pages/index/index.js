@@ -167,6 +167,7 @@ Page({
     });
     this._doc = null;
     this._hiRes = {};   // 单页高清预览缓存
+    this.clearThumbs();
     try {
       const fs = wx.getFileSystemManager();
       const ab = await new Promise((resolve, reject) => {
@@ -191,8 +192,8 @@ Page({
       this._doc = doc;
       const n = doc.getPageCount();
       const pages = [];
-      for (let i = 0; i < n; i++) pages.push({ n: i + 1, selected: !!preselectAll });
-      // 解析完立即显示页码网格——零云端渲染、零等待、零费用
+      for (let i = 0; i < n; i++) pages.push({ n: i + 1, selected: !!preselectAll, thumb: '' });
+      // 解析完立即显示缩略图占位网格，随后分批异步加载低清缩略图（不阻塞勾选）
       this.setData({
         viewState: 'ready',
         fileName: name || '未命名.pdf',
@@ -201,6 +202,7 @@ Page({
         selectedCount: preselectAll ? n : 0,
         fileSizeText: size ? (size / 1024 / 1024).toFixed(1) + ' MB' : '',
       });
+      this.loadMoreThumbs();
     } catch (e) {
       this.setData({
         viewState: 'error',
@@ -324,6 +326,60 @@ Page({
     }
     await Promise.all(workers);
     return thumbs;
+  },
+
+  // ===== 缩略图：低清 360px JPEG，分批懒加载，失败静默不影响选页/存图 =====
+  clearThumbs() {
+    this._thumbToken = (this._thumbToken || 0) + 1;
+    this._thumbBusy = false;
+    this._thumbNext = 1;
+    this._thumbAutoUntil = 12;   // 首屏自动补满 3 行，之后滚动再加载
+    this._thumbErrShown = false;
+    const files = this._thumbFiles || [];
+    const fs = wx.getFileSystemManager();
+    for (const p of files) { try { fs.unlinkSync(p); } catch (e) {} }
+    this._thumbFiles = [];
+  },
+
+  async loadMoreThumbs() {
+    if (this.data.viewState !== 'ready' || this._thumbBusy) return;
+    const total = this.data.pages.length;
+    const from = this._thumbNext || 1;
+    if (from > total) return;
+    const batch = [];
+    for (let n = from; n <= Math.min(total, from + 3); n++) batch.push(n);
+    this._thumbNext = from + batch.length;
+    this._thumbBusy = true;
+    const token = this._thumbToken;
+    try {
+      const got = await this.renderBatch(batch, 360, 'jpeg');
+      if (token !== this._thumbToken || this.data.viewState !== 'ready') return;
+      const patch = {};
+      for (const t of got) {
+        const i = t.page - 1;
+        if (!this.data.pages[i]) continue;
+        patch['pages[' + i + '].thumb'] = t.path;
+        this._thumbFiles.push(t.path);
+      }
+      if (Object.keys(patch).length) this.setData(patch);
+    } catch (e) {
+      // 缩略图渲染失败不打断选页；提示一次，避免一直转圈被误认为"慢"
+      if (!this._thumbErrShown) {
+        this._thumbErrShown = true;
+        wx.showToast({ title: '缩略图加载失败', icon: 'none' });
+      }
+    } finally {
+      if (token === this._thumbToken) {
+        this._thumbBusy = false;
+        if (this._thumbNext <= Math.min(total, this._thumbAutoUntil || 0)) {
+          setTimeout(() => this.loadMoreThumbs(), 0);
+        }
+      }
+    }
+  },
+
+  onReachBottom() {
+    this.loadMoreThumbs();
   },
 
   // 点页码卡片 = 勾选/取消
@@ -641,6 +697,7 @@ Page({
     this._localPath = null;
     this._hiRes = {};
     this._outPdf = null;
+    this.clearThumbs();
   },
 
   // 首页第二张卡片：进入 A3试卷转A4 工具页

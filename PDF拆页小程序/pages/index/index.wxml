@@ -87,15 +87,21 @@
 
     <view class="grid">
       <view
-        class="num-card {{item.selected ? 'selected' : ''}}"
+        class="thumb-card {{item.selected ? 'selected' : ''}}"
         wx:for="{{pages}}"
         wx:key="n"
         data-idx="{{index}}"
         bindtap="togglePage"
       >
-        <view class="num-big">{{item.n}}</view>
-        <view class="num-zoom" data-idx="{{index}}" catchtap="previewPage"><image class="num-zoom-img" src="/assets/search.png"></image></view>
-        <view class="num-check"><image class="num-check-img" src="/assets/check-white.png"></image></view>
+        <view class="thumb-box">
+          <image wx:if="{{item.thumb}}" class="thumb-img" src="{{item.thumb}}" mode="aspectFit"></image>
+          <view wx:else class="thumb-loading"><view class="thumb-spinner"></view></view>
+        </view>
+        <view class="thumb-foot">
+          <view class="thumb-check"><image wx:if="{{item.selected}}" class="thumb-check-img" src="/assets/check-white.png"></image></view>
+          <view class="thumb-num">{{item.n}}</view>
+          <view class="thumb-view" data-idx="{{index}}" catchtap="previewPage">查看</view>
+        </view>
       </view>
     </view>
 
