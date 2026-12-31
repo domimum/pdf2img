@@ -13,17 +13,45 @@
     <view class="subtitle">从PDF中选择自己想存的页码，一键存图、存PDF</view>
   </view>
 
-  <view class="empty" wx:if="{{viewState === 'empty'}}">
-    <image class="empty-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
-    <view class="empty-title">从微信里选该对话下的 PDF</view>
-    <view class="empty-desc">先把 PDF 发到任意微信聊天（可以发给自己）</view>
-    <view class="empty-desc desc-line2">再回来点下面的按钮</view>
-    <button class="btn primary" bindtap="chooseFile">选择 PDF 文件</button>
+  <!-- 两个主入口：左「选页存图」（默认不选）/ 右「全部存图」（整份默认全选） -->
+  <view class="entry-grid" wx:if="{{viewState === 'empty'}}">
+    <view class="entry-card" bindtap="chooseSelect" hover-class="entry-card-hover">
+      <image class="entry-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+      <view class="entry-title">选页存图</view>
+    </view>
+    <view class="entry-card" bindtap="chooseWhole" hover-class="entry-card-hover">
+      <image class="entry-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+      <view class="entry-title">全部存图</view>
+    </view>
   </view>
 
-  <!-- 意见反馈：仅首页，固定在屏幕底部横条上方 -->
+  <!-- 工具入口卡片：A3试卷转A4（仅首页空状态显示，整卡可点） -->
+  <view class="tool-card" wx:if="{{viewState === 'empty'}}" bindtap="goA3Split" hover-class="tool-card-hover">
+    <image class="tool-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+    <view class="tool-info">
+      <view class="tool-title">A3试卷转A4</view>
+      <view class="tool-desc">A3 试卷左右裁成 A4，可调对比度</view>
+    </view>
+    <text class="tool-arrow">›</text>
+  </view>
+
+  <view class="tool-card" wx:if="{{viewState === 'empty'}}" bindtap="goA4Merge" hover-class="tool-card-hover">
+    <image class="tool-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+    <view class="tool-info"><view class="tool-title">A4试卷转A3</view><view class="tool-desc">整份顺序拼接，或任选两页拼成 A3 试卷</view></view>
+    <text class="tool-arrow">›</text>
+  </view>
+
+  <view class="tool-card" wx:if="{{viewState === 'empty'}}" bindtap="goRename" hover-class="tool-card-hover">
+    <image class="tool-icon" src="/assets/pdf-icon.png" mode="aspectFit"></image>
+    <view class="tool-info"><view class="tool-title">PDF 重命名</view><view class="tool-desc">选一份 PDF 改个名字，导出副本转发</view></view>
+    <text class="tool-arrow">›</text>
+  </view>
+
+  <!-- 意见反馈 | 分享好友：仅首页，固定在屏幕底部横条上方 -->
   <view class="feedback-row" wx:if="{{viewState === 'empty'}}">
     <button class="feedback-btn" open-type="contact">意见反馈</button>
+    <view class="feedback-sep"></view>
+    <button class="feedback-btn" open-type="share">分享好友</button>
   </view>
 
   <view class="state-box" wx:if="{{viewState === 'loading'}}">
@@ -59,15 +87,22 @@
 
     <view class="grid">
       <view
-        class="num-card {{item.selected ? 'selected' : ''}}"
+        class="thumb-card {{item.selected ? 'selected' : ''}}"
         wx:for="{{pages}}"
         wx:key="n"
         data-idx="{{index}}"
         bindtap="togglePage"
       >
-        <view class="num-big">{{item.n}}</view>
-        <view class="num-zoom" data-idx="{{index}}" catchtap="previewPage"><image class="num-zoom-img" src="/assets/search.png"></image></view>
-        <view class="num-check"><image class="num-check-img" src="/assets/check-white.png"></image></view>
+        <view class="thumb-box">
+          <image wx:if="{{item.thumb}}" class="thumb-img" src="{{item.thumb}}" mode="aspectFit"></image>
+          <view wx:elif="{{thumbsUnavailable}}" class="thumb-placeholder">{{item.n}}</view>
+          <view wx:else class="thumb-loading"><view class="thumb-spinner"></view></view>
+        </view>
+        <view class="thumb-foot">
+          <view class="thumb-check"><image wx:if="{{item.selected}}" class="thumb-check-img" src="/assets/check-white.png"></image></view>
+          <view class="thumb-num">{{item.n}}</view>
+          <view class="thumb-view" data-idx="{{index}}" catchtap="previewPage">查看</view>
+        </view>
       </view>
     </view>
 

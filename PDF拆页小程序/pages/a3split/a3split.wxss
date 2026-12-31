@@ -1,0 +1,435 @@
+/* 样式与首页同名块保持一致（各自页面独立作用域，复制而非共享，避免动到首页样式） */
+
+.page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 0 28rpx 60rpx;
+  background: #f5f7fa;
+}
+
+/* 自定义导航栏：三栏布局，右侧留白避开微信胶囊 */
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  margin: 0 -28rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  background: #fff;
+}
+.nav-left {
+  width: 120rpx;
+  display: flex;
+  align-items: center;
+  height: 44px;
+}
+.nav-back {
+  width: 60rpx;
+  height: 60rpx;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  font-size: 56rpx;
+  line-height: 1;
+  color: #1f2329;
+  font-weight: 300;
+}
+.nav-back-hover {
+  opacity: .5;
+}
+.nav-title {
+  flex: 1;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1f2329;
+}
+.nav-right {
+  width: 120rpx;
+  height: 44px;
+}
+
+/* 空状态 */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 80rpx 40rpx;
+  border-radius: 28rpx;
+  background: #fff;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, .04);
+}
+.empty-icon {
+  width: 120rpx;
+  height: 160rpx;
+}
+.empty-title {
+  margin-top: 36rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1f2329;
+}
+.empty-desc {
+  margin-top: 16rpx;
+  font-size: 26rpx;
+  color: #8a9099;
+  line-height: 1.7;
+  text-align: center;
+}
+.desc-line2 {
+  margin-top: 0;
+}
+
+/* 加载/错误态 */
+.state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 400rpx;
+  padding: 60rpx 40rpx;
+  border-radius: 28rpx;
+  background: #fff;
+}
+.spinner {
+  width: 56rpx;
+  height: 56rpx;
+  border: 6rpx solid #dbe8fb;
+  border-top-color: #306BFE;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.state-icon {
+  width: 80rpx;
+  height: 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff0ef;
+  color: #d54941;
+  font-size: 44rpx;
+  font-weight: 700;
+}
+.state-text {
+  margin-top: 28rpx;
+  font-size: 28rpx;
+  color: #646a73;
+  text-align: center;
+}
+
+/* 按钮 */
+.btn {
+  margin-top: 40rpx;
+  width: 100%;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1.4;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+}
+.btn.primary {
+  background: #306BFE;
+  color: #fff;
+  border: none;
+}
+/* 图片入口按钮：白底 + 蓝描边 + 蓝字（与首页 ghost 按钮同款） */
+.btn.ghost {
+  margin-top: 20rpx;
+  background: #fff;
+  color: #306BFE;
+  border: 2rpx solid #306BFE;
+}
+
+/* 文件卡片：点它直接用微信原生打开全文 */
+.file-card {
+  display: flex;
+  align-items: center;
+  margin-top: 8rpx;
+  padding: 28rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, .04);
+}
+.file-card-hover {
+  background: #f0f4ff;
+}
+.file-info {
+  flex: 1;
+  min-width: 0;
+}
+.file-name {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1f2329;
+  word-break: break-all;
+}
+.file-meta {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: #8a9099;
+}
+.file-arrow {
+  margin-left: 20rpx;
+  color: #1f2329;
+  font-size: 48rpx;
+  line-height: 1;
+}
+.main {
+  padding-bottom: calc(220rpx + env(safe-area-inset-bottom));
+}
+
+/* 上传识别中 / 识别失败 */
+.prep-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 20rpx;
+  padding: 48rpx 40rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, .04);
+}
+.prep-text {
+  margin-top: 20rpx;
+  font-size: 26rpx;
+  color: #646a73;
+  text-align: center;
+}
+.prep-error {
+  margin-top: 0;
+  color: #d54941;
+}
+.retry-btn {
+  margin-top: 28rpx;
+  width: 360rpx;
+}
+
+/* 识别结果说明 */
+.a3-note {
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: #eef3ff;
+  color: #4a6bb5;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+/* 预览区 */
+.mode-row {
+  display: flex;
+  margin-top: 20rpx;
+  padding: 6rpx;
+  border-radius: 16rpx;
+  background: #e8edf5;
+}
+.mode-btn {
+  flex: 1;
+  padding: 18rpx 4rpx;
+  border-radius: 12rpx;
+  text-align: center;
+  font-size: 25rpx;
+  color: #646a73;
+}
+.mode-btn.is-active {
+  background: #fff;
+  color: #306BFE;
+  font-weight: 600;
+}
+.split-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed #306BFE;
+  pointer-events: none;
+}
+.split-label {
+  position: absolute;
+  top: 8rpx;
+  left: 6rpx;
+  padding: 4rpx 8rpx;
+  border-radius: 6rpx;
+  background: #306BFE;
+  color: #fff;
+  font-size: 20rpx;
+}
+.preview-box {
+  position: relative;
+  margin-top: 12rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, .04);
+  overflow: hidden;
+}
+.preview-img {
+  display: block;
+  width: 100%;
+}
+.preview-placeholder {
+  min-height: 420rpx;
+}
+.preview-loading {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, .6);
+}
+.preview-tip {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: #a0a6ae;
+  text-align: center;
+}
+.preview-error {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: #d54941;
+  text-align: center;
+}
+/* 图片太大被拒这类长文案：左对齐、给足行距 */
+.preview-error-long {
+  padding: 16rpx 24rpx;
+  border-radius: 12rpx;
+  background: #fff0ef;
+  line-height: 1.6;
+  text-align: left;
+}
+
+/* 上一页 / 下一页 */
+.nav-row {
+  display: flex;
+  align-items: center;
+  margin-top: 12rpx;
+}
+.nav-btn {
+  flex-shrink: 0;
+  padding: 16rpx 24rpx;
+  border-radius: 12rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, .04);
+  font-size: 26rpx;
+  color: #306BFE;
+}
+.nav-btn.is-disabled {
+  opacity: 0.2;
+}
+.nav-count {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8rpx;
+  font-size: 24rpx;
+  color: #646a73;
+  text-align: center;
+}
+
+/* 滑杆行：名称 + 滑杆 + 当前值 同一行，尽量矮，少占屏幕 */
+.ctrl-row {
+  display: flex;
+  align-items: center;
+  margin-top: 16rpx;
+  padding: 4rpx 24rpx 4rpx 28rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, .04);
+}
+.ctrl-name {
+  flex-shrink: 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2329;
+}
+.ctrl-slider {
+  flex: 1;
+  min-width: 0;
+}
+.ctrl-val {
+  flex-shrink: 0;
+  width: 84rpx;
+  font-size: 26rpx;
+  color: #306BFE;
+  text-align: right;
+}
+.ctrl-hint {
+  margin-top: 10rpx;
+  padding: 0 8rpx;
+  font-size: 22rpx;
+  color: #a0a6ae;
+  line-height: 1.6;
+}
+
+/* 一张 A3 都没有 */
+.noa3-box {
+  margin-top: 20rpx;
+  min-height: 300rpx;
+}
+
+.export-error {
+  margin-top: 20rpx;
+  padding: 20rpx;
+  border-radius: 12rpx;
+  background: #fff0ef;
+  color: #b93830;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+.result-card {
+  margin-top: 20rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: #fff;
+}
+.result-title { font-size: 28rpx; color: #1f2329; font-weight: 600; }
+.result-actions { display: flex; margin-top: 16rpx; }
+.result-actions view { flex: 1; padding: 16rpx; color: #306BFE; text-align: center; font-size: 26rpx; }
+.export-progress { margin-bottom: 12rpx; color: #646a73; font-size: 24rpx; text-align: center; }
+/* 底部按钮栏 */
+.bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
+  background: #fff;
+  box-shadow: 0 -2rpx 16rpx rgba(0, 0, 0, 0.06);
+}
+.btn-row {
+  display: flex;
+  gap: 14rpx;
+}
+.btn.mini {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  height: 80rpx;
+  font-size: 26rpx;
+  padding: 0;
+  line-height: 80rpx;
+}
+.btn.pdfbtn {
+  background: #E14949;
+  color: #fff;
+  border: none;
+}
+.btn.is-disabled {
+  opacity: 0.2;
+}

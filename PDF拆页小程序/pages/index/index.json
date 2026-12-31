@@ -1,4 +1,5 @@
 {
   "navigationStyle": "custom",
-  "usingComponents": {}
+  "usingComponents": {},
+  "navigationBarTitleText": "PDF存图助手 - PDF转图片、勾页存图、导出PDF"
 }

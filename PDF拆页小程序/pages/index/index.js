@@ -1,4 +1,5 @@
 const pdfLib = require('../../utils/pdf-lib.js');
+const addHint = require('../../utils/add-hint.js');
 
 // ===== 自有服务器渲染配置 =====
 // 真实值在不入库的 config.js（同目录参考 config.example.js 复制一份填好即可）
@@ -36,6 +37,7 @@ Page({
     selectedCount: 0,
     exporting: false,
     fileSizeText: '',
+    thumbsUnavailable: false, // 缩略图不可用（文件过大）：显示大号页码占位
     rangeText: '',            // 范围选页输入（如 5-20, 33）
     outImages: [],            // 已导出的本地图片路径 [{ page, path }]
     statusBarH: 20,           // 状态栏高度 px（自定义导航栏避让用）
@@ -61,6 +63,11 @@ Page({
     }
   },
 
+  // 从预览/转发等原生界面回到本页时，补上「添加到我的小程序」的一次性轻提示
+  onShow() {
+    addHint.flush(400);
+  },
+
   // 转发给好友 / 群：不指定 imageUrl，微信会用当前页面截图做封面
   onShareAppMessage() {
     const ready = this.data.viewState === 'ready' && this.data.fileName;
@@ -80,8 +87,20 @@ Page({
     };
   },
 
+  // 首页两个入口：选页存图（默认不选）/ 全部存图（整份，默认全选）
+  chooseWhole() {
+    this._preselectAll = true;
+    this.chooseFile();
+  },
+  chooseSelect() {
+    this._preselectAll = false;
+    this.chooseFile();
+  },
+
   // 从微信聊天里选一个 PDF 文件
   chooseFile() {
+    const preselectAll = !!this._preselectAll;
+    this._preselectAll = false;
     if (!wx.chooseMessageFile) {
       wx.showModal({ title: '微信版本过低', content: '当前微信不支持选择文件，请升级微信后再试', showCancel: false });
       return;
@@ -102,7 +121,7 @@ Page({
           wx.showModal({ title: '选择文件失败', content: '未取到文件路径，请重试', showCancel: false });
           return;
         }
-        this.loadPdf(p, f.name, f.size);
+        this.loadPdf(p, f.name, f.size, preselectAll);
       },
       fail: (err) => {
         const msg = (err && err.errMsg) || '';
@@ -143,12 +162,13 @@ Page({
     });
   },
 
-  async loadPdf(path, name, size) {
+  async loadPdf(path, name, size, preselectAll) {
     this.setData({
       viewState: 'loading', errMsg: '', outImages: [], rangeText: '',
     });
     this._doc = null;
     this._hiRes = {};   // 单页高清预览缓存
+    this.clearThumbs();
     try {
       const fs = wx.getFileSystemManager();
       const ab = await new Promise((resolve, reject) => {
@@ -173,16 +193,17 @@ Page({
       this._doc = doc;
       const n = doc.getPageCount();
       const pages = [];
-      for (let i = 0; i < n; i++) pages.push({ n: i + 1, selected: false });
-      // 解析完立即显示页码网格——零云端渲染、零等待、零费用
+      for (let i = 0; i < n; i++) pages.push({ n: i + 1, selected: !!preselectAll, thumb: '' });
+      // 解析完立即显示缩略图占位网格，随后分批异步加载低清缩略图（不阻塞勾选）
       this.setData({
         viewState: 'ready',
         fileName: name || '未命名.pdf',
         pageCount: n,
         pages,
-        selectedCount: 0,
+        selectedCount: preselectAll ? n : 0,
         fileSizeText: size ? (size / 1024 / 1024).toFixed(1) + ' MB' : '',
       });
+      this.loadMoreThumbs();
     } catch (e) {
       this.setData({
         viewState: 'error',
@@ -306,6 +327,127 @@ Page({
     }
     await Promise.all(workers);
     return thumbs;
+  },
+
+  // ===== 缩略图：原 PDF 只上传一次缓存到服务端，之后每批只发页码，260px JPEG =====
+  clearThumbs() {
+    this._thumbToken = (this._thumbToken || 0) + 1;
+    this._thumbBusy = false;
+    this._thumbDisabled = false;
+    this._thumbKey = null;
+    this._thumbNext = 1;
+    this._thumbAutoUntil = 12;   // 首屏自动补满 3 行，之后滚动再加载
+    this._thumbErrShown = false;
+    this.setData({ thumbsUnavailable: false });
+    const files = this._thumbFiles || [];
+    const fs = wx.getFileSystemManager();
+    for (const p of files) { try { fs.unlinkSync(p); } catch (e) {} }
+    this._thumbFiles = [];
+  },
+
+  disableThumbs(reason) {
+    this._thumbDisabled = true;
+    this._thumbNext = 1;
+    if (!this.data.thumbsUnavailable) this.setData({ thumbsUnavailable: true });
+    if (!this._thumbErrShown) {
+      this._thumbErrShown = true;
+      wx.showToast({ title: reason, icon: 'none', duration: 2500 });
+    }
+  },
+
+  // 整份原 PDF 上传一次，服务端按 SHA-256 缓存 30 分钟，返回 fileKey
+  prepareThumbs() {
+    if (this._thumbKey) return Promise.resolve(this._thumbKey);
+    const filePath = this._fullPath || this._localPath;
+    if (!filePath || !SERVER_URL) return Promise.reject(new Error('NO_SERVER'));
+    return withTimeout(new Promise((resolve, reject) => {
+      wx.uploadFile({
+        url: SERVER_URL + '/thumb/prepare',
+        filePath,
+        name: 'file',
+        header: { 'x-render-token': RENDER_TOKEN },
+        success: resolve,
+        fail: reject,
+      });
+    }), 60000, '缩略图上传').then((res) => {
+      let data;
+      try { data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data; } catch (e) {}
+      if (!data || !data.fileKey) throw new Error((data && data.error) || '上传失败');
+      this._thumbKey = data.fileKey;
+      return data.fileKey;
+    });
+  },
+
+  async loadMoreThumbs() {
+    if (this.data.viewState !== 'ready' || this._thumbBusy || this._thumbDisabled) return;
+    // 超过服务端 40MB 上传上限的大文件直接降级，避免上传闪退
+    if (this._srcBytes && this._srcBytes.byteLength > 30 * 1024 * 1024) {
+      this.disableThumbs('文件较大，暂不显示缩略图');
+      return;
+    }
+    const total = this.data.pages.length;
+    const from = this._thumbNext || 1;
+    if (from > total) return;
+    const batch = [];
+    for (let n = from; n <= Math.min(total, from + 3); n++) batch.push(n);
+    this._thumbBusy = true;
+    const token = this._thumbToken;
+    const fs = wx.getFileSystemManager();
+    try {
+      const fileKey = await this.prepareThumbs();
+      const res = await withTimeout(new Promise((resolve, reject) => {
+        wx.request({
+          url: SERVER_URL + '/thumb',
+          method: 'POST',
+          timeout: 60000,
+          header: { 'content-type': 'application/json', 'x-render-token': RENDER_TOKEN },
+          data: { fileKey, pages: batch, height: 260 },
+          success: resolve,
+          fail: reject,
+        });
+      }), 60000, '缩略图渲染');
+      if (token !== this._thumbToken || this.data.viewState !== 'ready') return;
+      if (res.statusCode === 410) {
+        this._thumbKey = null;   // 缓存过期：下次自动重传一次
+        throw new Error('CACHE_EXPIRED');
+      }
+      let result;
+      try { result = typeof res.data === 'string' ? JSON.parse(res.data) : res.data; } catch (e) {}
+      if (!result || res.statusCode >= 400) throw new Error((result && result.error) || '渲染失败');
+      const patch = {};
+      for (const t of (result.thumbs || [])) {
+        if (!t || !t.base64) continue;
+        const i = Number(t.page) - 1;
+        if (!this.data.pages[i]) continue;
+        const imgPath = wx.env.USER_DATA_PATH + '/thumb_' + Date.now() + '_' + t.page + '_' + Math.random().toString(36).slice(2, 6) + '.jpg';
+        await new Promise((resolve, reject) => {
+          fs.writeFile({ filePath: imgPath, data: t.base64, encoding: 'base64', success: resolve, fail: reject });
+        });
+        patch['pages[' + i + '].thumb'] = imgPath;
+        this._thumbFiles.push(imgPath);
+      }
+      this._thumbNext = from + batch.length;
+      if (Object.keys(patch).length) this.setData(patch);
+    } catch (e) {
+      const msg = (e && e.message) || '';
+      if (msg.indexOf('40MB') > -1 || msg.indexOf('too large') > -1) {
+        this.disableThumbs('文件较大，暂不显示缩略图');
+      } else if (!this._thumbErrShown) {
+        this._thumbErrShown = true;
+        wx.showToast({ title: '缩略图加载失败', icon: 'none' });
+      }
+    } finally {
+      if (token === this._thumbToken) {
+        this._thumbBusy = false;
+        if (!this._thumbDisabled && this._thumbNext <= Math.min(total, this._thumbAutoUntil || 0)) {
+          setTimeout(() => this.loadMoreThumbs(), 0);
+        }
+      }
+    }
+  },
+
+  onReachBottom() {
+    this.loadMoreThumbs();
   },
 
   // 点页码卡片 = 勾选/取消
@@ -441,12 +583,14 @@ Page({
       wx.hideLoading();
       this.setData({ exporting: false, outImages: out });
       const failed = picked.length - saved;
+      if (saved) addHint.mark();
       wx.showModal({
         title: saved ? '已保存 ' + saved + ' 张' + (format === 'png' ? 'PNG' : 'JPG') : '保存失败',
         content: saved
           ? (failed ? ('已存 ' + saved + ' 张，' + failed + ' 张失败，可重试') : '图片已存入手机相册')
           : '请检查是否允许保存到相册，然后重试',
         showCancel: false,
+        success: () => { if (saved) addHint.flush(350); },
       });
     } catch (e) {
       wx.hideLoading();
@@ -567,6 +711,7 @@ Page({
       wx.hideLoading();
       this.setData({ exporting: false });
       this._outPdf = outPath;
+      addHint.mark();
       wx.showModal({
         title: '已生成 ' + count + ' 页',
         cancelText: '打开预览',
@@ -583,7 +728,11 @@ Page({
             wx.shareFileMessage({
               filePath: outPath,
               fileName: outName,   // 强制指定转发文件名，避免微信复用旧缓存名
-              fail: () => wx.showToast({ title: '转发取消', icon: 'none' }),
+              success: () => addHint.flush(400),
+              fail: () => {
+                wx.showToast({ title: '转发取消', icon: 'none' });
+                addHint.flush(500);
+              },
             });
           }
         },
@@ -616,5 +765,17 @@ Page({
     this._localPath = null;
     this._hiRes = {};
     this._outPdf = null;
+    this.clearThumbs();
+  },
+
+  // 首页第二张卡片：进入 A3试卷转A4 工具页
+  goA3Split() {
+    wx.navigateTo({ url: '/pages/a3split/a3split' });
+  },
+  goA4Merge() {
+    wx.navigateTo({ url: '/pages/a4merge/a4merge' });
+  },
+  goRename() {
+    wx.navigateTo({ url: '/pages/rename/rename' });
   },
 });

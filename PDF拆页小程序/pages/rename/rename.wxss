@@ -1,0 +1,45 @@
+@import "../a3split/a3split.wxss";
+
+.rename-card {
+  margin-top: 24rpx;
+  padding: 28rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, .04);
+}
+.card-label {
+  font-size: 26rpx;
+  color: #8a9099;
+}
+.name-row {
+  display: flex;
+  align-items: center;
+  margin-top: 16rpx;
+  padding: 0 20rpx;
+  height: 92rpx;
+  border: 2rpx solid #dbe0e8;
+  border-radius: 16rpx;
+  background: #fff;
+}
+.name-input {
+  flex: 1;
+  min-width: 0;
+  height: 92rpx;
+  font-size: 30rpx;
+  color: #1f2329;
+}
+.name-ph {
+  color: #b8bec7;
+}
+.name-ext {
+  flex-shrink: 0;
+  margin-left: 8rpx;
+  font-size: 28rpx;
+  color: #8a9099;
+}
+.generate-btn {
+  margin-top: 0;
+}
+.generate-btn.is-disabled {
+  opacity: .2;
+}

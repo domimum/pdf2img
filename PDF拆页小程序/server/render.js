@@ -6,8 +6,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { releaseMemory } = require('./meminfo');
 
-const JPEG_QUALITY = 0.88;
+const JPEG_QUALITY = 88; // napi canvas 的 toBuffer JPEG 质量范围为 0–100
 const MAX_HEIGHT = 1800;   // 打印清晰档，与小程序端一致
 
 let napi = null;
@@ -80,10 +81,11 @@ async function renderPdf(pdfBuffer, pages, height, format) {
 
   await acquireSlot();
   let tmpPath;
+  let doc = null;
   try {
     // 写入临时文件（pdfjs 需要文件路径或 Uint8Array，这里用内存 Uint8Array，避免磁盘 IO）
     const data = new Uint8Array(pdfBuffer.buffer.slice(pdfBuffer.byteOffset, pdfBuffer.byteOffset + pdfBuffer.byteLength));
-    const doc = await pdfjsLib.getDocument({ data, verbosity: 0 }).promise;
+    doc = await pdfjsLib.getDocument({ data, verbosity: 0 }).promise;
     const total = doc.numPages;
 
     let targets = [];
@@ -95,8 +97,9 @@ async function renderPdf(pdfBuffer, pages, height, format) {
 
     const thumbs = [];
     for (const pno of targets) {
+      let page = null;
       try {
-        const page = await doc.getPage(pno);
+        page = await doc.getPage(pno);
         const vp0 = page.getViewport({ scale: 1 });
         const scale = targetHeight / vp0.height;
         const vp = page.getViewport({ scale });
@@ -109,13 +112,25 @@ async function renderPdf(pdfBuffer, pages, height, format) {
         thumbs.push({ page: pno, base64: Buffer.from(buf).toString('base64'), mime });
       } catch (e) {
         thumbs.push({ page: pno, error: String((e && e.message) || e) });
+      } finally {
+        if (page) { try { page.cleanup(); } catch (e) {} }   // 释放该页解码出来的图片内存
       }
+      // 每页做完回收一次：一批最多 4 页，解码出来的大图不及时收会叠在一起
+      //（实测 2 页不回收，任务峰值比基线高 169MB；本文件只在工作子进程里运行）
+      releaseMemory();
     }
     return { total, thumbs };
   } finally {
+    if (doc) { try { await doc.destroy(); } catch (e) {} }   // 释放 pdfjs 文档和已解码图片的内存
     releaseSlot();
     if (tmpPath) { try { fs.unlinkSync(tmpPath); } catch (e) {} }
   }
 }
 
-module.exports = { renderPdf, MAX_HEIGHT };
+// 供 a3.js 复用：初始化好的 pdfjs / canvas 与并发闸门
+function getDeps() {
+  if (INIT_ERROR) throw new Error(INIT_ERROR);
+  return { pdfjsLib, napi };
+}
+
+module.exports = { renderPdf, MAX_HEIGHT, getDeps, acquireSlot, releaseSlot };
