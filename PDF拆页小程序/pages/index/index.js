@@ -232,12 +232,9 @@ Page({
   // 渲染一批页：把小 PDF 上传到自有服务器，直接拿回渲染好的图片（base64），写入本地临时文件
   // 一次请求完成 上传+渲染+取图，不再经过云存储 / 云函数 / 二次下载
   // 返回 [{ page: 原页码, path: 本地图片路径 }]
-  async renderBatch(pageNumbers, height, format, maxSubBytes) {
+  async renderBatch(pageNumbers, height, format) {
     const fs = wx.getFileSystemManager();
     const small = await this.extractSubPdf(pageNumbers);
-    if (maxSubBytes && small.byteLength > maxSubBytes) {
-      throw new Error('SUBPDF_TOO_LARGE');
-    }
     const smallPath = wx.env.USER_DATA_PATH + '/sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.pdf';
     await new Promise((resolve, reject) => {
       fs.writeFile({
@@ -332,11 +329,12 @@ Page({
     return thumbs;
   },
 
-  // ===== 缩略图：低清 360px JPEG，分批懒加载，失败提示一次不影响选页/存图 =====
+  // ===== 缩略图：原 PDF 只上传一次缓存到服务端，之后每批只发页码，260px JPEG =====
   clearThumbs() {
     this._thumbToken = (this._thumbToken || 0) + 1;
     this._thumbBusy = false;
     this._thumbDisabled = false;
+    this._thumbKey = null;
     this._thumbNext = 1;
     this._thumbAutoUntil = 12;   // 首屏自动补满 3 行，之后滚动再加载
     this._thumbErrShown = false;
@@ -357,9 +355,32 @@ Page({
     }
   },
 
+  // 整份原 PDF 上传一次，服务端按 SHA-256 缓存 30 分钟，返回 fileKey
+  prepareThumbs() {
+    if (this._thumbKey) return Promise.resolve(this._thumbKey);
+    const filePath = this._fullPath || this._localPath;
+    if (!filePath || !SERVER_URL) return Promise.reject(new Error('NO_SERVER'));
+    return withTimeout(new Promise((resolve, reject) => {
+      wx.uploadFile({
+        url: SERVER_URL + '/thumb/prepare',
+        filePath,
+        name: 'file',
+        header: { 'x-render-token': RENDER_TOKEN },
+        success: resolve,
+        fail: reject,
+      });
+    }), 60000, '缩略图上传').then((res) => {
+      let data;
+      try { data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data; } catch (e) {}
+      if (!data || !data.fileKey) throw new Error((data && data.error) || '上传失败');
+      this._thumbKey = data.fileKey;
+      return data.fileKey;
+    });
+  },
+
   async loadMoreThumbs() {
     if (this.data.viewState !== 'ready' || this._thumbBusy || this._thumbDisabled) return;
-    // 大 PDF 在小程序里重打包会顶爆内存闪退，且超过服务端 40MB 上传上限：直接跳过缩略图
+    // 超过服务端 40MB 上传上限的大文件直接降级，避免上传闪退
     if (this._srcBytes && this._srcBytes.byteLength > 30 * 1024 * 1024) {
       this.disableThumbs('文件较大，暂不显示缩略图');
       return;
@@ -369,23 +390,47 @@ Page({
     if (from > total) return;
     const batch = [];
     for (let n = from; n <= Math.min(total, from + 3); n++) batch.push(n);
-    this._thumbNext = from + batch.length;
     this._thumbBusy = true;
     const token = this._thumbToken;
+    const fs = wx.getFileSystemManager();
     try {
-      const got = await this.renderBatch(batch, 360, 'jpeg', 12 * 1024 * 1024);
+      const fileKey = await this.prepareThumbs();
+      const res = await withTimeout(new Promise((resolve, reject) => {
+        wx.request({
+          url: SERVER_URL + '/thumb',
+          method: 'POST',
+          timeout: 60000,
+          header: { 'content-type': 'application/json', 'x-render-token': RENDER_TOKEN },
+          data: { fileKey, pages: batch, height: 260 },
+          success: resolve,
+          fail: reject,
+        });
+      }), 60000, '缩略图渲染');
       if (token !== this._thumbToken || this.data.viewState !== 'ready') return;
-      const patch = {};
-      for (const t of got) {
-        const i = t.page - 1;
-        if (!this.data.pages[i]) continue;
-        patch['pages[' + i + '].thumb'] = t.path;
-        this._thumbFiles.push(t.path);
+      if (res.statusCode === 410) {
+        this._thumbKey = null;   // 缓存过期：下次自动重传一次
+        throw new Error('CACHE_EXPIRED');
       }
+      let result;
+      try { result = typeof res.data === 'string' ? JSON.parse(res.data) : res.data; } catch (e) {}
+      if (!result || res.statusCode >= 400) throw new Error((result && result.error) || '渲染失败');
+      const patch = {};
+      for (const t of (result.thumbs || [])) {
+        if (!t || !t.base64) continue;
+        const i = Number(t.page) - 1;
+        if (!this.data.pages[i]) continue;
+        const imgPath = wx.env.USER_DATA_PATH + '/thumb_' + Date.now() + '_' + t.page + '_' + Math.random().toString(36).slice(2, 6) + '.jpg';
+        await new Promise((resolve, reject) => {
+          fs.writeFile({ filePath: imgPath, data: t.base64, encoding: 'base64', success: resolve, fail: reject });
+        });
+        patch['pages[' + i + '].thumb'] = imgPath;
+        this._thumbFiles.push(imgPath);
+      }
+      this._thumbNext = from + batch.length;
       if (Object.keys(patch).length) this.setData(patch);
     } catch (e) {
       const msg = (e && e.message) || '';
-      if (msg === 'SUBPDF_TOO_LARGE' || msg.indexOf('File larger than') > -1) {
+      if (msg.indexOf('40MB') > -1 || msg.indexOf('too large') > -1) {
         this.disableThumbs('文件较大，暂不显示缩略图');
       } else if (!this._thumbErrShown) {
         this._thumbErrShown = true;

@@ -144,6 +144,35 @@ async function handleA3Image(req, res, exporting) {
 app.post('/a3/preview', requireToken, express.json({ limit: '64kb' }), (req, res) => handleA3Image(req, res, false));
 app.post('/a3/split', requireToken, express.json({ limit: '64kb' }), (req, res) => handleA3Image(req, res, true));
 
+// ===== 缩略图：整份 PDF 上传一次并缓存，之后只按 fileKey + 页码分批渲染 =====
+// 小程序端不再反复用 pdf-lib 抽小 PDF（那既慢又把内存顶爆）
+app.post('/thumb/prepare', requireToken, upload.single('file'), requirePdfFile, (req, res) => {
+  try {
+    const stored = cache.storeUpload(req.file.buffer);
+    res.json({ fileKey: stored.fileKey, cached: stored.cached });
+  } catch (e) {
+    sendError(res, e, '[thumb prepare error]');
+  }
+});
+app.post('/thumb', requireToken, express.json({ limit: '16kb' }), async (req, res) => {
+  try {
+    const body = req.body || {};
+    const pdfPath = cache.cachedPdfPath(body.fileKey);
+    if (!pdfPath) {
+      return res.status(410).json({ error: '缓存已过期，请重新上传' });
+    }
+    const pages = (Array.isArray(body.pages) ? body.pages : [])
+      .map((n) => parseInt(n, 10)).filter((n) => n > 0);
+    if (!pages.length) return res.status(400).json({ error: '缺少页码' });
+    const height = Math.min(360, Math.max(120, parseInt(body.height, 10) || 260));
+    // 缩略图只需要小画布，内存余量按 140MB 估（高清存图仍走 /render 的 200MB）
+    const result = await runner.run('render', { pdfPath, pages, height, format: 'jpeg' }, { estimateMB: 140 });
+    res.json(result);
+  } catch (e) {
+    sendError(res, e, '[thumb error]');
+  }
+});
+
 //  multer 上传超限等错误处理
 app.use((err, req, res, next) => {
   if (err && err.code === 'LIMIT_FILE_SIZE') {
