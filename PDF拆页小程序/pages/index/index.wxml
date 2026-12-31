@@ -95,6 +95,7 @@
       >
         <view class="thumb-box">
           <image wx:if="{{item.thumb}}" class="thumb-img" src="{{item.thumb}}" mode="aspectFit"></image>
+          <view wx:elif="{{thumbsUnavailable}}" class="thumb-placeholder">{{item.n}}</view>
           <view wx:else class="thumb-loading"><view class="thumb-spinner"></view></view>
         </view>
         <view class="thumb-foot">

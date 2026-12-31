@@ -37,6 +37,7 @@ Page({
     selectedCount: 0,
     exporting: false,
     fileSizeText: '',
+    thumbsUnavailable: false, // 缩略图不可用（文件过大）：显示大号页码占位
     rangeText: '',            // 范围选页输入（如 5-20, 33）
     outImages: [],            // 已导出的本地图片路径 [{ page, path }]
     statusBarH: 20,           // 状态栏高度 px（自定义导航栏避让用）
@@ -231,9 +232,12 @@ Page({
   // 渲染一批页：把小 PDF 上传到自有服务器，直接拿回渲染好的图片（base64），写入本地临时文件
   // 一次请求完成 上传+渲染+取图，不再经过云存储 / 云函数 / 二次下载
   // 返回 [{ page: 原页码, path: 本地图片路径 }]
-  async renderBatch(pageNumbers, height, format) {
+  async renderBatch(pageNumbers, height, format, maxSubBytes) {
     const fs = wx.getFileSystemManager();
     const small = await this.extractSubPdf(pageNumbers);
+    if (maxSubBytes && small.byteLength > maxSubBytes) {
+      throw new Error('SUBPDF_TOO_LARGE');
+    }
     const smallPath = wx.env.USER_DATA_PATH + '/sub_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.pdf';
     await new Promise((resolve, reject) => {
       fs.writeFile({
@@ -328,21 +332,38 @@ Page({
     return thumbs;
   },
 
-  // ===== 缩略图：低清 360px JPEG，分批懒加载，失败静默不影响选页/存图 =====
+  // ===== 缩略图：低清 360px JPEG，分批懒加载，失败提示一次不影响选页/存图 =====
   clearThumbs() {
     this._thumbToken = (this._thumbToken || 0) + 1;
     this._thumbBusy = false;
+    this._thumbDisabled = false;
     this._thumbNext = 1;
     this._thumbAutoUntil = 12;   // 首屏自动补满 3 行，之后滚动再加载
     this._thumbErrShown = false;
+    this.setData({ thumbsUnavailable: false });
     const files = this._thumbFiles || [];
     const fs = wx.getFileSystemManager();
     for (const p of files) { try { fs.unlinkSync(p); } catch (e) {} }
     this._thumbFiles = [];
   },
 
+  disableThumbs(reason) {
+    this._thumbDisabled = true;
+    this._thumbNext = 1;
+    if (!this.data.thumbsUnavailable) this.setData({ thumbsUnavailable: true });
+    if (!this._thumbErrShown) {
+      this._thumbErrShown = true;
+      wx.showToast({ title: reason, icon: 'none', duration: 2500 });
+    }
+  },
+
   async loadMoreThumbs() {
-    if (this.data.viewState !== 'ready' || this._thumbBusy) return;
+    if (this.data.viewState !== 'ready' || this._thumbBusy || this._thumbDisabled) return;
+    // 大 PDF 在小程序里重打包会顶爆内存闪退，且超过服务端 40MB 上传上限：直接跳过缩略图
+    if (this._srcBytes && this._srcBytes.byteLength > 30 * 1024 * 1024) {
+      this.disableThumbs('文件较大，暂不显示缩略图');
+      return;
+    }
     const total = this.data.pages.length;
     const from = this._thumbNext || 1;
     if (from > total) return;
@@ -352,7 +373,7 @@ Page({
     this._thumbBusy = true;
     const token = this._thumbToken;
     try {
-      const got = await this.renderBatch(batch, 360, 'jpeg');
+      const got = await this.renderBatch(batch, 360, 'jpeg', 12 * 1024 * 1024);
       if (token !== this._thumbToken || this.data.viewState !== 'ready') return;
       const patch = {};
       for (const t of got) {
@@ -363,15 +384,17 @@ Page({
       }
       if (Object.keys(patch).length) this.setData(patch);
     } catch (e) {
-      // 缩略图渲染失败不打断选页；提示一次，避免一直转圈被误认为"慢"
-      if (!this._thumbErrShown) {
+      const msg = (e && e.message) || '';
+      if (msg === 'SUBPDF_TOO_LARGE' || msg.indexOf('File larger than') > -1) {
+        this.disableThumbs('文件较大，暂不显示缩略图');
+      } else if (!this._thumbErrShown) {
         this._thumbErrShown = true;
         wx.showToast({ title: '缩略图加载失败', icon: 'none' });
       }
     } finally {
       if (token === this._thumbToken) {
         this._thumbBusy = false;
-        if (this._thumbNext <= Math.min(total, this._thumbAutoUntil || 0)) {
+        if (!this._thumbDisabled && this._thumbNext <= Math.min(total, this._thumbAutoUntil || 0)) {
           setTimeout(() => this.loadMoreThumbs(), 0);
         }
       }
