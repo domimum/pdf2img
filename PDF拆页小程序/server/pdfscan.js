@@ -12,8 +12,12 @@ const pdfLib = require('./lib/pdf-lib.js');
 const { isTooLarge, tooLargeMessage } = require('./estimate');
 
 const { PDFName, PDFDict, PDFStream } = pdfLib;
-const A3_RATIO_MIN = 1.33;                  // √2 ≈ 1.414，容差后区间（开发文档 4.4）
-const A3_RATIO_MAX = 1.50;
+// A3 双版页 = 两张竖版纸左右并排，所以判的是「每半页像不像一张竖版纸」：半页宽 ÷ 高在 0.60–0.80
+// （A4 为 0.707、Letter 0.773、Legal 0.643），对应整页宽 ÷ 高 1.20–1.60。
+// 2027-01-01 放宽（原 1.33–1.50，是按平板扫描件留的 ±6%）：手机扫描 App 做透视校正时不保证纸张比例，
+// 一份 A3 卷子实测 4 页被压到 1.26–1.33，旧区间只认出 1 页（开发文档 4.4）。
+const A3_RATIO_MIN = 1.20;
+const A3_RATIO_MAX = 1.60;
 const MAX_FORM_DEPTH = 4;                   // 表单 XObject 的嵌套层数上限
 
 function round2(n) {

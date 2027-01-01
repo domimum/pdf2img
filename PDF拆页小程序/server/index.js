@@ -21,7 +21,7 @@ const { previewJobMB, isTooLarge, tooLargeMessage } = require('./estimate');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const TOKEN = process.env.RENDER_TOKEN || '';   // 设在环境变量里，留空则不校验（本地测试用）
-const SERVICE_VERSION = '1.3.0';                // A3 高清裁切导出
+const SERVICE_VERSION = '1.3.1';                // 1.3.1：A3 识别放宽到宽高比 1.20–1.60（扫描件被压扁也能认出）
 
 app.use(cors());
 

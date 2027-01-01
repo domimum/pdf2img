@@ -416,8 +416,13 @@ Page({
       else params.side = side;
       const result = await postJson(SERVER_URL + '/a3/preview', params);
       if (seq !== this._previewSeq) return;   // 已有更新的请求，丢弃旧结果
-      // 单页一定是竖图；拿到横图说明服务端还是旧版（返回整张 A3），直接说明，不展示看不清的图
-      if (!result.base64 || (!whole && result.width > result.height)) {
+      // 左右页模式下拿到的必须是半张：分割线最多 70%，半张最多占整张宽度的 70%，所以一定比整张明显窄。
+      // 拿到接近整张比例的图，说明服务端还是旧版（不认 side、返回整张 A3），直接说明，不展示看不清的图。
+      // 不能只判「是不是竖图」：宽页（如 1.6:1）把分割线拉到 70% 时，左半页比高度略宽，也是正常结果。
+      const sheetAspect = sheet.width > 0 && sheet.height > 0 ? sheet.width / sheet.height : 0;
+      const gotAspect = result.width / result.height;
+      const isWholeSheet = sheetAspect ? gotAspect >= sheetAspect * 0.9 : gotAspect > 1;
+      if (!result.base64 || (!whole && isWholeSheet)) {
         throw new Error('服务端版本过旧，请先更新服务器');
       }
 

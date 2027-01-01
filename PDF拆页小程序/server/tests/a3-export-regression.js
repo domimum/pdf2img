@@ -230,7 +230,7 @@ async function tests() {
   await imageInput.page.savePdf();
   check(imageInput.page.data.pdfReady && imageInput.page.data.pdfCount === 2, '聊天图片本地组 PDF 后同样支持裁切导出');
   const health = await (await fetch(url + '/health')).json();
-  check(health.version === '1.3.0' && health.features.includes('a3-split'), '健康检查可核对新功能已部署');
+  check(health.version === '1.3.1' && health.features.includes('a3-split'), '健康检查可核对新功能已部署');
   console.log('工作子进程峰值 RSS：' + health.mem.workerPeakMB + ' MB（本机）');
   console.log('全部通过，共 ' + passed + ' 项检查');
 }
